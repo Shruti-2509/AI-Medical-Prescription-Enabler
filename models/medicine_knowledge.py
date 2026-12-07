@@ -865,6 +865,213 @@ CLINICAL_MONOGRAPHS: dict[str, MedicineMonograph] = {
         source_attribution="WHO Model List of Essential Medicines (2023), British National Formulary (BNF 86)",
         reference_links=["https://bnf.nice.org.uk/drugs/amlodipine/"],
     ),
+    "ors": MedicineMonograph(
+        medicine_name="Oral Rehydration Salts (ORS / Electral)",
+        generic_name="Sodium Chloride + Potassium Chloride + Sodium Citrate + Glucose",
+        therapeutic_class="Oral Electrolyte & Fluid Replenishment Solution",
+        atc_code="A07CA",
+        approved_indications=[
+            "Prevention and treatment of mild-to-moderate dehydration from diarrhea, vomiting, or heat exhaustion",
+            "Supportive oral fluid and glucose-electrolyte replenishment",
+        ],
+        mechanism_of_action=(
+            "Co-transports glucose and sodium across the intestinal mucosa via SGLT1 transporters, "
+            "driving osmotic water absorption and restoring intravascular volume and electrolytes."
+        ),
+        common_side_effects=[
+            "Mild bloating or nausea if consumed too rapidly",
+        ],
+        serious_warnings=[
+            "Must be dissolved in the exact volume of clean drinking water stated on the packet; overly concentrated solutions can cause hypernatremia",
+            "Severe dehydration, persistent vomiting, or altered consciousness requires urgent intravenous (IV) fluids",
+        ],
+        administration_guidelines=[
+            "Dissolve the entire sachet in the specified volume of clean or boiled-and-cooled water",
+            "Take in small, frequent sips; discard unused reconstituted solution after 24 hours",
+        ],
+        when_to_seek_doctor=[
+            "Inability to keep fluids down, sunken eyes, very little urine output, confusion, or high fever",
+        ],
+        contraindications=[
+            "Intestinal obstruction, paralytic ileus, or inability to drink safely",
+        ],
+        source_attribution="WHO Model List of Essential Medicines (2023), BNF 86 (Oral rehydration salts)",
+        reference_links=[
+            "https://list.essentialmeds.org/",
+            "https://bnf.nice.org.uk/",
+        ],
+    ),
+    "dextrose": MedicineMonograph(
+        medicine_name="Dextrose Intravenous Infusion (5% Dextrose / D5W / D10W / DNS)",
+        generic_name="Dextrose (D-Glucose) Intravenous Solution",
+        therapeutic_class="Intravenous Carbohydrate & Fluid Replacement",
+        atc_code="B05BA03",
+        approved_indications=[
+            "Acute hypoglycemia (low blood glucose) management and emergency carbohydrate supplementation",
+            "Intravenous fluid hydration and diluent for compatible IV medications",
+        ],
+        mechanism_of_action=(
+            "Provides rapidly bioavailable D-glucose directly into the circulation to restore blood glucose "
+            "concentrations and supply metabolic cellular energy and free water."
+        ),
+        common_side_effects=[
+            "Injection-site vein irritation or phlebitis (especially with hypertonic concentrations)",
+            "Transient hyperglycemia or glucosuria if infused rapidly",
+        ],
+        serious_warnings=[
+            "Administer under strict clinical supervision with serial blood glucose (RBS) and electrolyte monitoring",
+            "Rapid or excessive infusion can cause fluid overload, pulmonary edema, or hyponatremia",
+        ],
+        administration_guidelines=[
+            "For intravenous administration only by trained clinical staff; inspect solution for clarity before infusion",
+        ],
+        when_to_seek_doctor=[
+            "Persistent confusion, sweating, shakiness, shortness of breath, or swelling/pain at the IV site",
+        ],
+        contraindications=[
+            "Clinically significant hyperglycemia, severe hypervolemia, or intracranial/intraspinal hemorrhage (unless specifically indicated)",
+        ],
+        source_attribution="WHO Model List of Essential Medicines (2023), FDA DailyMed",
+        reference_links=[
+            "https://list.essentialmeds.org/",
+            "https://dailymed.nlm.nih.gov/dailymed/",
+        ],
+    ),
+    "risperidone": MedicineMonograph(
+        medicine_name="Risperidone (Risdone / Risperdal)",
+        generic_name="Risperidone",
+        therapeutic_class="Atypical (Second-Generation) Antipsychotic",
+        atc_code="N05AX08",
+        approved_indications=[
+            "Schizophrenia and acute or chronic psychotic disorders",
+            "Bipolar mania and severe agitation under specialist supervision",
+        ],
+        mechanism_of_action=(
+            "Antagonizes central dopamine D2 and serotonin 5-HT2A receptors, modulating mesolimbic and "
+            "mesocortical neurotransmission to reduce positive and negative psychotic symptoms."
+        ),
+        common_side_effects=[
+            "Somnolence, dizziness, weight gain, or dry mouth",
+            "Extrapyramidal symptoms (akathisia, tremor, stiffness) at higher doses",
+            "Elevated prolactin levels",
+        ],
+        serious_warnings=[
+            "Neuroleptic malignant syndrome (high fever, severe muscle rigidity, autonomic instability)",
+            "Tardive dyskinesia and metabolic changes (hyperglycemia, dyslipidemia)",
+        ],
+        administration_guidelines=[
+            "Take consistently at the prescribed dose; do not abruptly discontinue without psychiatric review",
+        ],
+        when_to_seek_doctor=[
+            "High fever, severe stiffness, involuntary facial/tongue movements, or fainting",
+        ],
+        contraindications=[
+            "Known hypersensitivity to risperidone; caution in elderly patients with dementia-related psychosis",
+        ],
+        source_attribution="WHO Model List of Essential Medicines (2023), BNF 86 (Risperidone)",
+        reference_links=[
+            "https://bnf.nice.org.uk/drugs/risperidone/",
+            "https://dailymed.nlm.nih.gov/dailymed/",
+        ],
+    ),
+    "olanzapine": MedicineMonograph(
+        medicine_name="Olanzapine (Olanex / Zyprexa)",
+        generic_name="Olanzapine",
+        therapeutic_class="Atypical (Second-Generation) Antipsychotic",
+        atc_code="N05AH03",
+        approved_indications=[
+            "Schizophrenia and acute manic or mixed episodes in bipolar I disorder",
+        ],
+        mechanism_of_action=(
+            "Blocks dopamine D2 and serotonin 5-HT2A receptors along with histaminergic and muscarinic activity "
+            "to stabilize mood and psychotic symptoms."
+        ),
+        common_side_effects=[
+            "Sedation, increased appetite, weight gain, and orthostatic hypotension",
+        ],
+        serious_warnings=[
+            "Metabolic syndrome (marked weight gain, hyperglycemia, dyslipidemia)",
+            "Neuroleptic malignant syndrome and tardive dyskinesia",
+        ],
+        administration_guidelines=[
+            "Usually taken once daily (often at bedtime if sedating); monitor weight, fasting glucose, and lipids",
+        ],
+        when_to_seek_doctor=[
+            "Excessive thirst/urination, unexplained high fever, severe stiffness, or involuntary movements",
+        ],
+        contraindications=[
+            "Known risk of narrow-angle glaucoma or hypersensitivity to olanzapine",
+        ],
+        source_attribution="BNF 86 (Olanzapine), FDA DailyMed",
+        reference_links=[
+            "https://bnf.nice.org.uk/drugs/olanzapine/",
+            "https://dailymed.nlm.nih.gov/dailymed/",
+        ],
+    ),
+    "haloperidol": MedicineMonograph(
+        medicine_name="Haloperidol (Serenace / Haldol)",
+        generic_name="Haloperidol",
+        therapeutic_class="Typical (First-Generation) Antipsychotic",
+        atc_code="N05AD01",
+        approved_indications=[
+            "Schizophrenia, acute psychosis, and severe agitation",
+        ],
+        mechanism_of_action=(
+            "Potent central dopamine D2 receptor antagonist reducing dopaminergic hyperactivity in mesolimbic pathways."
+        ),
+        common_side_effects=[
+            "Extrapyramidal symptoms (acute dystonia, akathisia, parkinsonism), sedation, dry mouth",
+        ],
+        serious_warnings=[
+            "QT interval prolongation and Torsades de Pointes (especially with IV use)",
+            "Neuroleptic malignant syndrome and tardive dyskinesia",
+        ],
+        administration_guidelines=[
+            "Take strictly as prescribed; do not exceed maximum recommended dose",
+        ],
+        when_to_seek_doctor=[
+            "Muscle spasms of neck/jaw/eyes, palpitations, fainting, or high fever",
+        ],
+        contraindications=[
+            "Parkinson's disease, severe CNS depression, or known QT prolongation",
+        ],
+        source_attribution="WHO Model List of Essential Medicines (2023), BNF 86 (Haloperidol)",
+        reference_links=[
+            "https://bnf.nice.org.uk/drugs/haloperidol/",
+        ],
+    ),
+    "trihexyphenidyl": MedicineMonograph(
+        medicine_name="Trihexyphenidyl (Pacitane / Benzhexol)",
+        generic_name="Trihexyphenidyl Hydrochloride",
+        therapeutic_class="Central Anticholinergic / Antiparkinsonian",
+        atc_code="N04AA01",
+        approved_indications=[
+            "Prevention and treatment of drug-induced extrapyramidal symptoms (EPS) from antipsychotics",
+            "Parkinsonism symptom management",
+        ],
+        mechanism_of_action=(
+            "Blocks central muscarinic cholinergic receptors, restoring the striatal dopamine-acetylcholine balance."
+        ),
+        common_side_effects=[
+            "Dry mouth, blurred vision, constipation, urinary hesitancy, mild dizziness",
+        ],
+        serious_warnings=[
+            "Can precipitate acute angle-closure glaucoma, urinary retention, or confusion in elderly patients",
+        ],
+        administration_guidelines=[
+            "Take with or after meals to minimize gastrointestinal upset; maintain hydration",
+        ],
+        when_to_seek_doctor=[
+            "Severe eye pain with blurred vision, inability to urinate, or confusion/hallucinations",
+        ],
+        contraindications=[
+            "Narrow-angle glaucoma, obstructive GI disease, or severe urinary retention",
+        ],
+        source_attribution="WHO Model List of Essential Medicines (2023), BNF 86 (Trihexyphenidyl)",
+        reference_links=[
+            "https://bnf.nice.org.uk/drugs/trihexyphenidyl-hydrochloride/",
+        ],
+    ),
 }
 
 
@@ -939,6 +1146,20 @@ def explain_medicine(query_name: str) -> dict[str, Any]:
         "duolin": "salbutamol",
         "dytor": "torsemide",
         "urimax": "tamsulosin",
+        "oral rehydration salts": "ors",
+        "electral": "ors",
+        "5% dextrose": "dextrose",
+        "d5w": "dextrose",
+        "d10w": "dextrose",
+        "dns": "dextrose",
+        "risdone": "risperidone",
+        "risperdal": "risperidone",
+        "olanex": "olanzapine",
+        "zyprexa": "olanzapine",
+        "serenace": "haloperidol",
+        "haldol": "haloperidol",
+        "pacitane": "trihexyphenidyl",
+        "benzhexol": "trihexyphenidyl",
     }
     canonical_key = alias_map.get(clean_key, clean_key)
 
