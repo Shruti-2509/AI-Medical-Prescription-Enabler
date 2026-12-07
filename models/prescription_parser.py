@@ -426,38 +426,6 @@ MEDICINE_REFERENCE_DB: dict[str, dict[str, Any]] = {
     "silodosin": {"generic": "Silodosin", "class": "Alpha-1A Adrenoceptor Blocker", "common_forms": ["Capsule"], "common_strengths": ["4mg", "8mg"]},
     "silodal": {"generic": "Silodosin", "class": "Alpha-1A Blocker", "common_forms": ["Capsule"], "common_strengths": ["4mg", "8mg"]},
     "finasteride": {"generic": "Finasteride", "class": "5-Alpha Reductase Inhibitor", "common_forms": ["Tablet"], "common_strengths": ["1mg", "5mg"]},
-
-    # Rehydration, IV Fluids & Emergency Care
-    "ors": {"generic": "Oral Rehydration Salts", "class": "Oral Electrolyte & Fluid Replenishment", "common_forms": ["Sachet", "Solution"], "common_strengths": ["20.5g", "21.8g"]},
-    "oral rehydration salts": {"generic": "Oral Rehydration Salts", "class": "Oral Electrolyte & Fluid Replenishment", "common_forms": ["Sachet"], "common_strengths": ["20.5g"]},
-    "electral": {"generic": "Oral Rehydration Salts", "class": "Oral Electrolyte & Fluid Replenishment", "common_forms": ["Sachet", "Liquid"], "common_strengths": ["21.8g"]},
-    "dextrose": {"generic": "Dextrose Intravenous Solution", "class": "IV Carbohydrate & Fluid Replacement", "common_forms": ["IV Infusion"], "common_strengths": ["5%", "10%", "25%"]},
-    "5% dextrose": {"generic": "Dextrose 5% (D5W)", "class": "IV Carbohydrate & Fluid Replacement", "common_forms": ["IV Infusion"], "common_strengths": ["5%", "500ml"]},
-    "d5w": {"generic": "Dextrose 5% in Water", "class": "IV Fluid Replacement", "common_forms": ["IV Infusion"], "common_strengths": ["5%", "500ml"]},
-    "dns": {"generic": "Dextrose 5% + Normal Saline 0.9%", "class": "IV Fluid & Electrolyte Replacement", "common_forms": ["IV Infusion"], "common_strengths": ["500ml", "1000ml"]},
-    "normal saline": {"generic": "Sodium Chloride 0.9%", "class": "Isotonic IV Crystalloid", "common_forms": ["IV Infusion"], "common_strengths": ["0.9%", "500ml"]},
-    "ringer lactate": {"generic": "Compound Sodium Lactate", "class": "Isotonic IV Crystalloid", "common_forms": ["IV Infusion"], "common_strengths": ["500ml"]},
-    "hydrocortisone": {"generic": "Hydrocortisone Sodium Succinate", "class": "Systemic Corticosteroid", "common_forms": ["Injection", "Tablet", "Cream"], "common_strengths": ["100mg", "10mg"]},
-    "dexamethasone": {"generic": "Dexamethasone", "class": "Systemic Corticosteroid", "common_forms": ["Tablet", "Injection"], "common_strengths": ["0.5mg", "4mg/ml"]},
-    "dexona": {"generic": "Dexamethasone", "class": "Systemic Corticosteroid", "common_forms": ["Tablet", "Injection"], "common_strengths": ["0.5mg", "4mg/ml"]},
-    "avil": {"generic": "Pheniramine Maleate", "class": "First-generation Antihistamine", "common_forms": ["Tablet", "Injection"], "common_strengths": ["25mg", "50mg", "22.75mg/ml"]},
-
-    # Additional Psychiatry & Neurology
-    "risperidone": {"generic": "Risperidone", "class": "Atypical Antipsychotic", "common_forms": ["Tablet", "Syrup"], "common_strengths": ["1mg", "2mg", "3mg", "4mg"]},
-    "risdone": {"generic": "Risperidone", "class": "Atypical Antipsychotic", "common_forms": ["Tablet"], "common_strengths": ["1mg", "2mg"]},
-    "olanzapine": {"generic": "Olanzapine", "class": "Atypical Antipsychotic", "common_forms": ["Tablet", "MD Tablet"], "common_strengths": ["2.5mg", "5mg", "10mg"]},
-    "olanex": {"generic": "Olanzapine", "class": "Atypical Antipsychotic", "common_forms": ["Tablet"], "common_strengths": ["5mg", "10mg"]},
-    "quetiapine": {"generic": "Quetiapine Fumarate", "class": "Atypical Antipsychotic", "common_forms": ["Tablet", "SR Tablet"], "common_strengths": ["25mg", "50mg", "100mg", "200mg"]},
-    "qutipin": {"generic": "Quetiapine", "class": "Atypical Antipsychotic", "common_forms": ["Tablet"], "common_strengths": ["25mg", "50mg", "100mg"]},
-    "haloperidol": {"generic": "Haloperidol", "class": "Typical Antipsychotic", "common_forms": ["Tablet", "Injection"], "common_strengths": ["1.5mg", "5mg", "5mg/ml"]},
-    "serenace": {"generic": "Haloperidol", "class": "Typical Antipsychotic", "common_forms": ["Tablet", "Injection"], "common_strengths": ["1.5mg", "5mg"]},
-    "trihexyphenidyl": {"generic": "Trihexyphenidyl Hydrochloride", "class": "Anticholinergic / Antiparkinsonian", "common_forms": ["Tablet"], "common_strengths": ["2mg"]},
-    "pacitane": {"generic": "Trihexyphenidyl Hydrochloride", "class": "Anticholinergic / Antiparkinsonian", "common_forms": ["Tablet"], "common_strengths": ["2mg"]},
-    "phenytoin": {"generic": "Phenytoin Sodium", "class": "Anticonvulsant", "common_forms": ["Tablet", "Capsule", "Injection"], "common_strengths": ["100mg", "50mg/ml"]},
-    "eptoin": {"generic": "Phenytoin Sodium", "class": "Anticonvulsant", "common_forms": ["Tablet"], "common_strengths": ["100mg"]},
-    "lithium": {"generic": "Lithium Carbonate", "class": "Mood Stabilizer", "common_forms": ["Tablet", "SR Tablet"], "common_strengths": ["300mg", "400mg"]},
-    "betahistine": {"generic": "Betahistine Dihydrochloride", "class": "Histamine H1 Agonist (Antivertigo)", "common_forms": ["Tablet"], "common_strengths": ["8mg", "16mg", "24mg"]},
-    "vertin": {"generic": "Betahistine", "class": "Antivertigo Agent", "common_forms": ["Tablet"], "common_strengths": ["8mg", "16mg"]},
 }
 
 
@@ -585,15 +553,12 @@ def extract_prescription_fields(ocr_text: str) -> tuple[PrescriptionMetadata, li
 
     rx_header = re.compile(r"^(?:Prescription\s*\(Rx\)|Rx|Prescription)[:\s]*$", re.IGNORECASE)
     advice_header = re.compile(r"^Advice[:\s]*$", re.IGNORECASE)
-    advice_line_pat = re.compile(
-        r"^(?:-\s*)?(Diet|Walk(?:\s*\/\s*Exercise)?|Exercise|Rest|Bed\s+rest|Adequate\s+fluid\s+intake|Fluid\s+intake|Plenty\s+of\s+fluids|Avoid\s+oily\s+food)\b",
-        re.IGNORECASE,
-    )
+    advice_line_pat = re.compile(r"^(?:-\s*)?(Diet|Walk(?:\s*\/\s*Exercise)?|Exercise|Rest|Plenty\s+of\s+fluids|Avoid\s+oily\s+food)\b", re.IGNORECASE)
     followup_pat = re.compile(r"^(?:Follow-?up|Review)[:\s]+(.*)$", re.IGNORECASE)
     address_pat = re.compile(r"^(?:Address[:\s]+)?([0-9A-Za-z\-\/,\s]+(?:Nagar|Road|Street|Kota|Raj|Delhi|Mumbai|Colony|Lane|\d{6}).*)$", re.IGNORECASE)
 
     strength_pattern = re.compile(r"\b(\d+(?:\.\d+)?\s*(?:mg|g|mcg|ml|iu|%|mg\/5ml|mcg\/puff))\b", re.IGNORECASE)
-    form_pattern = re.compile(r"\b(Tab(?:let)?s?|Cap(?:sule)?s?|Syr(?:up)?|Susp(?:ension)?|Inj(?:ection)?|Drops?|Ointment|Cream|Inhaler|Suppository|Sachets?|Infusion|Vial|Ampoule|T|Cap|Tab)\b\.?", re.IGNORECASE)
+    form_pattern = re.compile(r"\b(Tab(?:let)?|Cap(?:sule)?|Syr(?:up)?|Susp(?:ension)?|Inj(?:ection)?|Drops?|Ointment|Cream|Inhaler|Suppository|T|Cap|Tab)\b\.?", re.IGNORECASE)
     frequency_pattern = re.compile(r"\b(\d-\d-\d|\d\+\d\+\d|once\s+daily|twice\s+daily|three\s+times\s+daily|b\.?i\.?d\.?|t\.?i\.?d\.?|q\.?i\.?d\.?|o\.?d\.?|q8h|q12h|prn|sos|stat|at\s+bedtime|1\s*BD|1\s*OD(?:\s*AC|\s*HS)?|10P)\b", re.IGNORECASE)
     duration_pattern = re.compile(r"\b(\d+\s*(?:days?|weeks?|months?|d|wks?|mths?))\b", re.IGNORECASE)
     route_pattern = re.compile(r"\b(oral|topical|sublingual|ophthalmic|otic|inhalation|iv|im|intravenous|intramuscular)\b", re.IGNORECASE)
@@ -601,14 +566,10 @@ def extract_prescription_fields(ocr_text: str) -> tuple[PrescriptionMetadata, li
 
     form_norm_map = {
         "tab": "Tablet",
-        "tabs": "Tablet",
         "tablet": "Tablet",
-        "tablets": "Tablet",
         "t": "Tablet",
         "cap": "Capsule",
-        "caps": "Capsule",
         "capsule": "Capsule",
-        "capsules": "Capsule",
         "syr": "Syrup",
         "syrup": "Syrup",
         "susp": "Suspension",
@@ -621,11 +582,6 @@ def extract_prescription_fields(ocr_text: str) -> tuple[PrescriptionMetadata, li
         "cream": "Cream",
         "inhaler": "Inhaler",
         "suppository": "Suppository",
-        "sachet": "Sachet",
-        "sachets": "Sachet",
-        "infusion": "IV Infusion",
-        "vial": "Vial",
-        "ampoule": "Ampoule",
     }
 
     in_advice_section = False
@@ -825,234 +781,6 @@ def extract_prescription_fields(ocr_text: str) -> tuple[PrescriptionMetadata, li
     return metadata, items
 
 
-CLINICAL_PHRASE_LEXICON: dict[str, tuple[str, str]] = {
-    "adequate fluid intake": ("Adequate fluid intake", "Clinical Advice"),
-    "fluid intake": ("fluid intake", "Clinical Advice"),
-    "plenty of fluids": ("plenty of fluids", "Clinical Advice"),
-    "oral rehydration salts": ("Oral Rehydration Salts", "Medicine / Rehydration"),
-    "oral rehydration": ("oral rehydration", "Clinical Advice"),
-    "5% dextrose": ("5% Dextrose", "Medicine / IV Fluid"),
-    "dextrose": ("Dextrose", "Medicine / IV Fluid"),
-    "normal saline": ("Normal Saline", "Medicine / IV Fluid"),
-    "ringer lactate": ("Ringer Lactate", "Medicine / IV Fluid"),
-    "sachets": ("sachets", "Dosage Form"),
-    "sachet": ("sachet", "Dosage Form"),
-    "tablet": ("Tablet", "Dosage Form"),
-    "capsule": ("Capsule", "Dosage Form"),
-    "injection": ("Injection", "Dosage Form"),
-    "syrup": ("Syrup", "Dosage Form"),
-    "giddiness": ("giddiness", "Symptom / Complaint"),
-    "restlessness": ("restlessness", "Symptom / Complaint"),
-    "hypoglycemia": ("hypoglycemia", "Diagnosis / Assessment"),
-    "hyperglycemia": ("hyperglycemia", "Diagnosis / Assessment"),
-    "hypertension": ("hypertension", "Diagnosis / Assessment"),
-    "dehydration": ("dehydration", "Diagnosis / Assessment"),
-    "schizophrenia": ("schizophrenia", "Diagnosis / Assessment"),
-    "breathlessness": ("breathlessness", "Symptom / Complaint"),
-    "palpitations": ("palpitations", "Symptom / Complaint"),
-    "headache": ("headache", "Symptom / Complaint"),
-    "vomiting": ("vomiting", "Symptom / Complaint"),
-    "diarrhea": ("diarrhea", "Symptom / Complaint"),
-    "weakness": ("weakness", "Symptom / Complaint"),
-    "adequate": ("Adequate", "Clinical Advice"),
-    "after food": ("after food", "Administration Instruction"),
-    "before food": ("before food", "Administration Instruction"),
-    "empty stomach": ("empty stomach", "Administration Instruction"),
-    "at bedtime": ("at bedtime", "Administration Instruction"),
-    "twice daily": ("twice daily", "Frequency"),
-    "once daily": ("once daily", "Frequency"),
-    "follow up": ("Follow up", "Clinical Advice"),
-    "bed rest": ("bed rest", "Clinical Advice"),
-    "signature of doctor": ("Signature of Doctor", "Prescriber"),
-}
-
-_PROTECTED_SAFE_WORDS = {
-    "dr", "mr", "mrs", "ms", "opd", "ip", "no", "id", "rx", "pr", "bp", "rbs",
-    "spo2", "hr", "rr", "wt", "iv", "im", "od", "bd", "tds", "qid", "hs", "ac",
-    "pc", "sos", "stat", "ors", "dns", "d5w", "rl", "ns", "name", "age", "sex",
-    "date", "adv", "imp", "oe", "co", "signature", "of", "doctor", "hospital",
-    "university", "research", "centre", "center", "colony", "road", "nagar",
-}
-
-
-def _ocr_skeleton(text: str) -> str:
-    """Normalizes common handwritten-OCR character confusions for fuzzy matching."""
-    s = text.lower().strip()
-    replacements = [
-        ("ph", "f"),
-        ("tnb", "int"),
-        ("nb", "nt"),
-        ("rn", "m"),
-        ("vv", "w"),
-        ("cl", "d"),
-        ("ck", "ch"),
-        ("ek", "et"),
-        ("0", "o"),
-        ("1", "i"),
-        ("5", "s"),
-        ("8", "b"),
-        ("@", "a"),
-    ]
-    for src, dst in replacements:
-        s = s.replace(src, dst)
-    return re.sub(r"[^a-z]", "", s)
-
-
-def _match_clinical_candidate(token_text: str) -> tuple[str, str, float] | None:
-    """Finds the best clinical phrase or medicine guess for a noisy OCR token/n-gram."""
-    if "/" in token_text or "@" in token_text:
-        return None
-    raw_clean = re.sub(r"[^A-Za-z0-9%\s\-]", "", token_text).strip()
-    if len(raw_clean) < 4:
-        return None
-    low = raw_clean.lower()
-
-    # Exact match already correct -> no suggestion needed
-    if low in _PROTECTED_SAFE_WORDS or low in CLINICAL_PHRASE_LEXICON or low in MEDICINE_REFERENCE_DB:
-        return None
-    # Do not alter pure numbers, dates, phone numbers, or short alphanumeric IDs
-    if sum(ch.isdigit() for ch in raw_clean) > len(raw_clean) * 0.45:
-        return None
-
-    # Handle numeric prefix attached to noisy word like "2ocleks" / "2g0cheks" -> "2 sachets"
-    num_prefix = ""
-    match_target = raw_clean
-    m_pref = re.match(r"^(\d{1,2})\s*([A-Za-z0-9]{4,})$", raw_clean)
-    if m_pref:
-        num_prefix = m_pref.group(1) + " "
-        match_target = m_pref.group(2)
-
-    skel = _ocr_skeleton(match_target)
-    if len(skel) < 4:
-        return None
-
-    best_score = 0.0
-    best_display = ""
-    best_cat = ""
-
-    # Search clinical phrases
-    for key, (display, category) in CLINICAL_PHRASE_LEXICON.items():
-        if abs(len(key.replace(" ", "")) - len(match_target.replace(" ", ""))) > max(4, len(key) // 2):
-            continue
-        s1 = SequenceMatcher(None, match_target.lower(), key).ratio()
-        s2 = SequenceMatcher(None, skel, _ocr_skeleton(key)).ratio()
-        score = 0.40 * s1 + 0.60 * s2
-        if score > best_score:
-            best_score = score
-            best_display = f"{num_prefix}{display}".strip()
-            best_cat = category
-
-    # Search expanded medicine reference DB (stricter threshold to avoid header false positives)
-    for med_key, info in MEDICINE_REFERENCE_DB.items():
-        if len(med_key) < 4:
-            continue
-        if abs(len(med_key) - len(match_target)) > max(3, len(med_key) // 2):
-            continue
-        s1 = SequenceMatcher(None, match_target.lower(), med_key).ratio()
-        s2 = SequenceMatcher(None, skel, _ocr_skeleton(med_key)).ratio()
-        score = 0.55 * s1 + 0.45 * s2
-        if score >= 0.72 and score > best_score:
-            best_score = score
-            best_display = f"{num_prefix}{med_key.title()} ({info['generic']})".strip()
-            best_cat = "Medicine Guess"
-
-    if best_score >= 0.64 and best_display.lower() != low:
-        return best_display, best_cat, round(best_score, 3)
-    return None
-
-
-def suggest_clinical_corrections(ocr_text: str) -> tuple[str, list[dict[str, str]]]:
-    """
-    Analyzes raw OCR text for probable misread medicines, dosage forms, symptoms,
-    and instructions (e.g. 'PHluid tnbake' -> 'fluid intake', '2ocleks' -> '2 sachets').
-
-    SAFETY: Returns a separate suggested text and explicit diff list for human review;
-    does NOT silently overwrite raw OCR inside extract_prescription_fields.
-    """
-    if not ocr_text or not ocr_text.strip():
-        return ocr_text or "", []
-
-    suggestions: list[dict[str, str]] = []
-    seen_pairs: set[tuple[str, str]] = set()
-    new_lines: list[str] = []
-
-    for line in ocr_text.splitlines():
-        words = line.split()
-        if not words:
-            new_lines.append(line)
-            continue
-
-        out_words: list[str] = []
-        i = 0
-        while i < len(words):
-            matched_span = False
-            # Try 3-word and 2-word phrases first (e.g. "Adeauak PHluid tnbake", "PHluid tnbake")
-            for span in (3, 2):
-                if i + span <= len(words):
-                    phrase = " ".join(words[i : i + span])
-                    # Skip if all words in phrase are already clean short protected words
-                    clean_parts = [re.sub(r"[^A-Za-z0-9]", "", w).lower() for w in words[i : i + span]]
-                    if all(cp in _PROTECTED_SAFE_WORDS or cp in MEDICINE_REFERENCE_DB for cp in clean_parts if cp):
-                        continue
-                    cand = _match_clinical_candidate(phrase)
-                    if cand is not None and cand[2] >= 0.68:
-                        sugg_text, cat, conf = cand
-                        trailing = ""
-                        if words[i + span - 1][-1] in ",.;:":
-                            trailing = words[i + span - 1][-1]
-                        # For medicine guesses with "(Generic)", insert clean name into text
-                        clean_replace = sugg_text.split(" (")[0] if "Medicine Guess" in cat else sugg_text
-                        out_words.append(clean_replace + trailing)
-                        key_pair = (phrase.rstrip(",.;:"), sugg_text)
-                        if key_pair not in seen_pairs:
-                            seen_pairs.add(key_pair)
-                            suggestions.append({
-                                "original": phrase.rstrip(",.;:"),
-                                "suggested": sugg_text,
-                                "category": cat,
-                                "confidence": f"{conf:.0%}",
-                            })
-                        i += span
-                        matched_span = True
-                        break
-            if matched_span:
-                continue
-
-            # Try single word
-            w = words[i]
-            punct_prefix = ""
-            punct_suffix = ""
-            core = w
-            while core and core[0] in "([{-":
-                punct_prefix += core[0]
-                core = core[1:]
-            while core and core[-1] in ",.;:)]}":
-                punct_suffix = core[-1] + punct_suffix
-                core = core[:-1]
-
-            cand = _match_clinical_candidate(core) if core else None
-            if cand is not None and cand[2] >= 0.64:
-                sugg_text, cat, conf = cand
-                clean_replace = sugg_text.split(" (")[0] if "Medicine Guess" in cat else sugg_text
-                out_words.append(f"{punct_prefix}{clean_replace}{punct_suffix}")
-                key_pair = (core, sugg_text)
-                if key_pair not in seen_pairs:
-                    seen_pairs.add(key_pair)
-                    suggestions.append({
-                        "original": core,
-                        "suggested": sugg_text,
-                        "category": cat,
-                        "confidence": f"{conf:.0%}",
-                    })
-            else:
-                out_words.append(w)
-            i += 1
-
-        new_lines.append(" ".join(out_words))
-
-    return "\n".join(new_lines), suggestions
-
-
 def format_organized_ocr_text(
     ocr_text: str,
     metadata: PrescriptionMetadata | None = None,
@@ -1067,17 +795,6 @@ def format_organized_ocr_text(
         parsed_meta, parsed_items = extract_prescription_fields(raw)
         metadata = metadata or parsed_meta
         structured_items = structured_items if structured_items is not None else parsed_items
-
-    suggested_text, suggestions = suggest_clinical_corrections(raw)
-    if suggestions:
-        sugg_meta, sugg_items = extract_prescription_fields(suggested_text)
-        # Enrich missing sections with guessed fields only for clearly labeled suggestion display
-        if not metadata.diagnosis and sugg_meta.diagnosis:
-            metadata = PrescriptionMetadata(**{**asdict(metadata), "diagnosis": f"{sugg_meta.diagnosis} (Suggested)"})
-        if not metadata.advice and sugg_meta.advice:
-            metadata = PrescriptionMetadata(**{**asdict(metadata), "advice": sugg_meta.advice})
-        if not structured_items and sugg_items:
-            structured_items = sugg_items
 
     sections: list[str] = []
 
@@ -1140,25 +857,12 @@ def format_organized_ocr_text(
             adv_lines.append(f"Follow-up: {metadata.follow_up}")
         sections.append("4. ADVICE & FOLLOW-UP\n" + "\n".join(adv_lines))
 
-    if suggestions:
-        sugg_lines = [
-            f"- \"{s['original']}\"  ->  \"{s['suggested']}\"  ({s['category']}, {s['confidence']} match)"
-            for s in suggestions
-        ]
-        sec_num = len(sections) + 1
-        sections.append(
-            f"{sec_num}. AI-SUGGESTED OCR CORRECTIONS (VERIFY AGAINST SCAN)\n"
-            + "\n".join(sugg_lines)
-            + "\n\nSuggested Organised Transcript:\n"
-            + suggested_text
-        )
-
     transcript_lines = [ln.rstrip() for ln in raw.splitlines()]
     while transcript_lines and not transcript_lines[-1].strip():
         transcript_lines.pop()
     if transcript_lines:
         sec_num = len(sections) + 1
-        sections.append(f"{sec_num}. COMPLETE READING-ORDER TRANSCRIPTION (RAW)\n" + "\n".join(transcript_lines))
+        sections.append(f"{sec_num}. COMPLETE READING-ORDER TRANSCRIPTION\n" + "\n".join(transcript_lines))
 
     return "\n\n".join(sections).strip()
 

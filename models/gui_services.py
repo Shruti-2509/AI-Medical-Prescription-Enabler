@@ -231,7 +231,7 @@ def load_model_bundle(
 def _get_rapidocr_engine():
     from rapidocr_onnxruntime import RapidOCR
 
-    return RapidOCR(det_unclip_ratio=1.7, det_box_thresh=0.25, det_thresh=0.2, text_score=0.35)
+    return RapidOCR(det_unclip_ratio=1.5, det_box_thresh=0.4)
 
 
 def _insert_spaces_from_pixels(bgr_img: Any, item: Sequence[Any]) -> str:

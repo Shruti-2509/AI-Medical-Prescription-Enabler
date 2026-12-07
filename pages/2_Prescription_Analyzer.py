@@ -22,7 +22,6 @@ from models.prescription_parser import (
     format_organized_ocr_text,
     generate_organized_ocr_pdf,
     normalize_medicine_name,
-    suggest_clinical_corrections,
 )
 from models.prescription_upload import (
     UploadValidationError,
@@ -232,25 +231,12 @@ if run_clicked or ("latest_analysis" in st.session_state and st.session_state["l
                             col.write(f"**Predicted:** `{unc['text']}`")
                             col.caption(f"Model Confidence: {unc['confidence']:.1%}")
 
-            editor_key = f"raw_ocr_editor_{analysis_data.get('run_id', 'default')}"
-            suggested_ocr_text, ocr_suggestions = suggest_clinical_corrections(inf_result.recognized_text or "")
-
-            if st.session_state.pop("_apply_ocr_suggestions", False) and ocr_suggestions:
-                new_meta, new_items = extract_prescription_fields(suggested_ocr_text)
-                inf_result.recognized_text = suggested_ocr_text
-                inf_result.structured_items = new_items
-                inf_result.prescription_metadata = new_meta
-                st.session_state[editor_key] = suggested_ocr_text
-                suggested_ocr_text, ocr_suggestions = suggest_clinical_corrections(inf_result.recognized_text or "")
-
             col_raw, col_annot = st.columns(2)
             with col_raw:
                 st.markdown("**Raw Assembled OCR Text (Editable):**")
-                if editor_key not in st.session_state:
-                    st.session_state[editor_key] = inf_result.recognized_text or ""
                 edited_ocr_text = st.text_area(
                     "TrOCR Output",
-                    key=editor_key,
+                    value=inf_result.recognized_text or "",
                     height=200,
                     help="You can edit any incorrect handwriting transcriptions directly here.",
                 )
@@ -260,23 +246,11 @@ if run_clicked or ("latest_analysis" in st.session_state and st.session_state["l
                     inf_result.recognized_text = edited_ocr_text
                     inf_result.structured_items = new_items
                     inf_result.prescription_metadata = new_meta
-                    suggested_ocr_text, ocr_suggestions = suggest_clinical_corrections(edited_ocr_text)
 
             with col_annot:
                 st.markdown("**Segmented Reading Regions:**")
                 if inf_result.annotated_page:
                     st.image(inf_result.annotated_page, caption="Identified words/lines in reading order", use_container_width=True)
-
-            if ocr_suggestions:
-                with st.expander(f"AI-Suggested Prescription Corrections ({len(ocr_suggestions)} found — Review Required)", expanded=True):
-                    st.caption(
-                        "These are AI-guessed clinical/medicine corrections for unclear OCR words. "
-                        "Verify against the original prescription image before applying."
-                    )
-                    st.dataframe(pd.DataFrame(ocr_suggestions), use_container_width=True, hide_index=True)
-                    if st.button("Apply Suggested Corrections to Text", type="secondary", use_container_width=True, key="btn_apply_ocr_suggestions"):
-                        st.session_state["_apply_ocr_suggestions"] = True
-                        st.rerun()
 
             # Organised Output & PDF Export
             organized_text = format_organized_ocr_text(
