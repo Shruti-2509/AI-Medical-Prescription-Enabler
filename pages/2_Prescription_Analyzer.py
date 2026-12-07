@@ -175,6 +175,7 @@ with st.container(border=True):
 st.markdown("---")
 run_clicked = st.button("Run Full Clinical Extraction Pipeline", type="primary", use_container_width=True)
 
+model_bundle = None
 if run_clicked or ("latest_analysis" in st.session_state and st.session_state["latest_analysis"].get("upload_id") == upload_id):
     if run_clicked:
         try:
@@ -189,6 +190,7 @@ if run_clicked or ("latest_analysis" in st.session_state and st.session_state["l
             "run_id": run_id,
             "upload_id": upload_id,
             "model_id": selected_model,
+            "model_bundle": model_bundle,
             "result": inf_result,
             "pages": [
                 {
@@ -204,6 +206,7 @@ if run_clicked or ("latest_analysis" in st.session_state and st.session_state["l
 
     analysis_data = st.session_state.get("latest_analysis", {})
     inf_result = analysis_data.get("result")
+    model_bundle = analysis_data.get("model_bundle", model_bundle)
 
     if inf_result and selected_model == "trocr":
         # Section 3: Extracted OCR and Verification
