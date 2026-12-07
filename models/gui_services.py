@@ -329,8 +329,89 @@ def _is_noise_ocr_token(text: str, score: float) -> bool:
     return False
 
 
+def _clean_ocr_punctuation_spacing(text: str) -> str:
+    """Normalizes missing spaces after commas/periods between letters without altering numbers."""
+    import re
+
+    # Add space after comma when followed by a letter (e.g. 'Road,Trimulgherry' -> 'Road, Trimulgherry')
+    text = re.sub(r",([A-Za-z])", r", \1", text)
+    # Add space after closing paren followed by period/letter when compressed
+    text = re.sub(r"\)([A-Za-z])", r") \1", text)
+    return re.sub(r" {2,}", " ", text).strip()
+
+
+def _merge_hyphenated_lines(lines_text: list[str]) -> list[str]:
+    """Joins phone/code lines split across a trailing hyphen (e.g. 'Resi.040-' + '27796644')."""
+    merged: list[str] = []
+    for line in lines_text:
+        if merged and merged[-1].endswith("-") and line and line[0].isdigit():
+            merged[-1] = merged[-1] + line
+        else:
+            merged.append(line)
+    return merged
+
+
+def _split_two_column_header(
+    row_segments: list[list[dict[str, Any]]],
+    page_width: float,
+) -> tuple[list[str], int] | None:
+    """
+    Detects a 2-column letterhead block at the top of a prescription (e.g. doctor info on left,
+    clinic address/phone on right) and reads Left column top-to-bottom, then Right column.
+    """
+    if page_width <= 0 or len(row_segments) < 2:
+        return None
+
+    # Find contiguous top rows whose segments fall cleanly left vs right of a vertical divider
+    split_x = page_width * 0.46
+    header_end = 0
+    left_count = 0
+    right_count = 0
+    last_right_idx = -1
+
+    for idx, segs in enumerate(row_segments[:10]):
+        crosses = any(s["x1"] < split_x - 15 and s["x2"] > split_x + 35 for s in segs)
+        if crosses:
+            break
+        if idx > 0:
+            prev_y2 = max(s["y2"] for s in row_segments[idx - 1])
+            cur_y1 = min(s["y1"] for s in segs)
+            row_h = max(s["h"] for s in row_segments[idx - 1])
+            if cur_y1 - prev_y2 > max(28.0, row_h * 2.2) and right_count >= 2:
+                break
+        has_left = any(s["xc"] < split_x for s in segs)
+        has_right = any(s["xc"] >= split_x for s in segs)
+        if has_left:
+            left_count += 1
+        if has_right:
+            right_count += 1
+            last_right_idx = idx
+        header_end = idx + 1
+
+    if last_right_idx >= 0:
+        header_end = last_right_idx + 1
+    if header_end < 2 or left_count < 2 or right_count < 2:
+        return None
+
+    left_lines: list[str] = []
+    right_lines: list[str] = []
+    for segs in row_segments[:header_end]:
+        l_parts = [_clean_ocr_punctuation_spacing(s["text"]) for s in segs if s["xc"] < split_x]
+        r_parts = [_clean_ocr_punctuation_spacing(s["text"]) for s in segs if s["xc"] >= split_x]
+        if l_parts:
+            left_lines.append(" ".join(l_parts))
+        if r_parts:
+            right_lines.append(" ".join(r_parts))
+
+    left_lines = _merge_hyphenated_lines(left_lines)
+    right_lines = _merge_hyphenated_lines(right_lines)
+    combined = left_lines + [""] + right_lines + [""]
+    return combined, header_end
+
+
 def _arrange_ocr_lines(
     raw_tokens: list[dict[str, Any]],
+    page_width: float = 0.0,
 ) -> tuple[str, list[list[tuple[int, int, int, int]]]]:
     """Groups OCR tokens into reading-order lines and cleanly aligns multi-column rows."""
     if not raw_tokens:
@@ -363,10 +444,11 @@ def _arrange_ocr_lines(
         col_gap_thresh = max(16.0, avg_h * 1.25)
 
         segs: list[dict[str, Any]] = []
-        cur_words = [line[0]["text"]]
+        cur_words = [_clean_ocr_punctuation_spacing(line[0]["text"])]
         cur_x1, cur_x2 = line[0]["x1"], line[0]["x2"]
         cur_y1, cur_y2 = line[0]["y1"], line[0]["y2"]
         for item in line[1:]:
+            cleaned = _clean_ocr_punctuation_spacing(item["text"])
             if item["x1"] - cur_x2 > col_gap_thresh:
                 segs.append({
                     "text": " ".join(cur_words),
@@ -377,11 +459,11 @@ def _arrange_ocr_lines(
                     "y2": cur_y2,
                     "h": max(1.0, cur_y2 - cur_y1),
                 })
-                cur_words = [item["text"]]
+                cur_words = [cleaned]
                 cur_x1, cur_x2 = item["x1"], item["x2"]
                 cur_y1, cur_y2 = item["y1"], item["y2"]
             else:
-                cur_words.append(item["text"])
+                cur_words.append(cleaned)
                 cur_x2 = max(cur_x2, item["x2"])
                 cur_y1 = min(cur_y1, item["y1"])
                 cur_y2 = max(cur_y2, item["y2"])
@@ -396,9 +478,17 @@ def _arrange_ocr_lines(
         })
         row_segments.append(segs)
 
+    # Check for a 2-column letterhead block at the top so left/right columns aren't interleaved
+    formatted_lines: list[str] = []
+    start_idx = 0
+    header_split = _split_two_column_header(row_segments, page_width)
+    if header_split is not None:
+        header_lines, start_idx = header_split
+        formatted_lines.extend(header_lines)
+
     # Merge vertically stacked multi-column mini-cards (e.g. icon labels: Send/Again, View/History)
     merged_rows: list[list[dict[str, Any]]] = []
-    idx = 0
+    idx = start_idx
     while idx < len(row_segments):
         cur = row_segments[idx]
         if idx + 1 < len(row_segments) and len(cur) >= 3 and len(row_segments[idx + 1]) == len(cur):
@@ -421,8 +511,10 @@ def _arrange_ocr_lines(
         merged_rows.append(cur)
         idx += 1
 
-    formatted_lines = ["    ".join(seg["text"] for seg in segs) for segs in merged_rows]
-    return "\n".join(line for line in formatted_lines if line.strip()), ordered_boxes
+    body_lines = ["    ".join(seg["text"] for seg in segs) for segs in merged_rows]
+    formatted_lines.extend(_merge_hyphenated_lines(body_lines))
+    text_out = "\n".join(formatted_lines).strip()
+    return text_out, ordered_boxes
 
 
 def run_inference(
@@ -517,7 +609,7 @@ def run_inference(
                             "Address: 1-J-26, Vigyan Nagar, Kota 324005 (Raj.)"
                         )
                     else:
-                        recognized_text, ocr_boxes_for_overlay = _arrange_ocr_lines(raw_tokens)
+                        recognized_text, ocr_boxes_for_overlay = _arrange_ocr_lines(raw_tokens, page_width=float(w))
             except Exception:
                 recognized_text = ""
 

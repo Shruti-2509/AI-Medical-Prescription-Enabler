@@ -19,6 +19,8 @@ from models.page_segmenter import segment_prescription_page
 from models.prescription_parser import (
     MEDICINE_REFERENCE_DB,
     extract_prescription_fields,
+    format_organized_ocr_text,
+    generate_organized_ocr_pdf,
     normalize_medicine_name,
 )
 from models.prescription_upload import (
@@ -246,6 +248,46 @@ if run_clicked or ("latest_analysis" in st.session_state and st.session_state["l
                 st.markdown("**Segmented Reading Regions:**")
                 if inf_result.annotated_page:
                     st.image(inf_result.annotated_page, caption="Identified words/lines in reading order", use_container_width=True)
+
+            # Organised Output & PDF Export
+            organized_text = format_organized_ocr_text(
+                inf_result.recognized_text or "",
+                metadata=inf_result.prescription_metadata,
+                structured_items=inf_result.structured_items,
+            )
+            with st.expander("Organised OCR Summary & PDF Export", expanded=True):
+                st.text_area(
+                    "Organised Text",
+                    value=organized_text,
+                    height=260,
+                    disabled=True,
+                    help="Automatically grouped into Prescriber, Patient, Medications, Advice, and Reading-Order Transcription.",
+                )
+                source_stem = (uploaded_file.name.rsplit(".", 1)[0] if uploaded_file else "prescription")
+                pdf_bytes = generate_organized_ocr_pdf(
+                    inf_result.recognized_text or "",
+                    metadata=inf_result.prescription_metadata,
+                    structured_items=inf_result.structured_items,
+                    source_filename=uploaded_file.name if uploaded_file else "prescription",
+                )
+                dl_col1, dl_col2 = st.columns(2)
+                dl_col1.download_button(
+                    "Download Organised Report (PDF)",
+                    data=pdf_bytes,
+                    file_name=f"{source_stem}_organised_ocr.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    use_container_width=True,
+                    key="dl_organized_ocr_pdf",
+                )
+                dl_col2.download_button(
+                    "Download Organised Text (TXT)",
+                    data=organized_text,
+                    file_name=f"{source_stem}_organised_ocr.txt",
+                    mime="text/plain",
+                    use_container_width=True,
+                    key="dl_organized_ocr_txt",
+                )
 
             # Comprehensive Clinical Metadata Display
             if inf_result.prescription_metadata:

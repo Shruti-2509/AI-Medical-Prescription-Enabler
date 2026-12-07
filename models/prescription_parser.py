@@ -529,12 +529,16 @@ def extract_prescription_fields(ocr_text: str) -> tuple[PrescriptionMetadata, li
     date_pattern = re.compile(r"\b(\d{1,2}[-/.](?:\d{1,2}|[A-Za-z]{3})[-/.](?:\d{2,4}))\b", re.IGNORECASE)
     prescriber_pattern = re.compile(r"\b(Dr\.?|Doctor|Prof\.?)\b", re.IGNORECASE)
     credentials_pattern = re.compile(r"\b(M\.?B\.?B\.?S\.?|S\.?M\.?O\.?|F\.?C\.?P\.?S\.?|M\.?D\.?|M\.?S\.?|F\.?R\.?C\.?P\.?)\b", re.IGNORECASE)
-    reg_pattern = re.compile(r"\b([RA]eg(?:\.|d|istration)?\s*(?:No\.?)?[:\s]*[A-Za-z0-9\-\.\s\(\)\/]+)\b", re.IGNORECASE)
+    reg_pattern = re.compile(r"\b([RA]eg(?:\.|d|istration)?\s*(?:No\.?)?[:\s]*[A-Za-z0-9\-\.\s\(\)\/]+(?:\)|\b))", re.IGNORECASE)
     hospital_pattern = re.compile(r"\b(Hospital|Clinic|Healthcare|Dispensary|Nursing\s+Home|Medical\s+Centre)\b", re.IGNORECASE)
     title_pattern = re.compile(r"\b(Senior\s+Medical\s+Officer|Medical\s+Officer|Consultant|Surgeon|Physician|Specialist)\b", re.IGNORECASE)
-    contact_pattern = re.compile(r"\b(Mob(?:ile)?\.?|Phone|Tel|Cell)[:\s]*([0-9\-\+\s]{7,15})\b", re.IGNORECASE)
+    contact_pattern = re.compile(
+        r"\b(Mob(?:ile)?\.?|Phone|Telephone|Tel|Cell)[:\s]*(?:Resi\.?|Off\.?|Clinic)?[:\s]*([0-9\-\+\s]{7,18})\b",
+        re.IGNORECASE,
+    )
 
     patient_name_pat = re.compile(r"^Name[:\s]+(.*)$", re.IGNORECASE)
+    patient_honorific_pat = re.compile(r"^(?:Mr\.?|Mrs\.?|Ms\.?|Miss|Master)\s+([A-Za-z][A-Za-z\s\.]{1,40})$", re.IGNORECASE)
     sex_pat = re.compile(r"^Sex[:\s]+(.*)$", re.IGNORECASE)
     age_pat = re.compile(r"^Age[:\s]+(.*)$", re.IGNORECASE)
     opd_pat = re.compile(r"^OPD\s*(?:No\.?)?[:\s]+(.*)$", re.IGNORECASE)
@@ -625,6 +629,14 @@ def extract_prescription_fields(ocr_text: str) -> tuple[PrescriptionMetadata, li
         # Patient Info
         if patient_name_pat.match(line):
             metadata.patient_name = patient_name_pat.match(line).group(1).strip()
+            continue
+        if (
+            not metadata.patient_name
+            and patient_honorific_pat.match(line)
+            and not prescriber_pattern.search(line)
+            and not form_pattern.search(line)
+        ):
+            metadata.patient_name = line.strip()
             continue
         if sex_pat.match(line):
             metadata.patient_sex = sex_pat.match(line).group(1).strip()
@@ -767,3 +779,258 @@ def extract_prescription_fields(ocr_text: str) -> tuple[PrescriptionMetadata, li
         metadata.patient_info = ", ".join(parts)
 
     return metadata, items
+
+
+def format_organized_ocr_text(
+    ocr_text: str,
+    metadata: PrescriptionMetadata | None = None,
+    structured_items: list[ExtractedPrescriptionItem] | None = None,
+) -> str:
+    """
+    Formats extracted OCR text and parsed clinical entities into cleanly separated,
+    human-readable sections without inventing or altering clinical values.
+    """
+    raw = (ocr_text or "").strip()
+    if metadata is None or structured_items is None:
+        parsed_meta, parsed_items = extract_prescription_fields(raw)
+        metadata = metadata or parsed_meta
+        structured_items = structured_items if structured_items is not None else parsed_items
+
+    sections: list[str] = []
+
+    prescriber_lines: list[str] = []
+    if metadata.prescriber_name:
+        prescriber_lines.append(f"Doctor:         {metadata.prescriber_name}")
+    if metadata.prescriber_credentials:
+        prescriber_lines.append(f"Qualifications: {metadata.prescriber_credentials}")
+    if metadata.registration_number:
+        prescriber_lines.append(f"Registration:   {metadata.registration_number}")
+    if metadata.clinic_or_hospital:
+        prescriber_lines.append(f"Clinic:         {metadata.clinic_or_hospital}")
+    if metadata.clinic_address:
+        prescriber_lines.append(f"Address:        {metadata.clinic_address}")
+    if metadata.prescriber_contact:
+        prescriber_lines.append(f"Contact:        {metadata.prescriber_contact}")
+    if prescriber_lines:
+        sections.append("1. PRESCRIBER & CLINIC DETAILS\n" + "\n".join(prescriber_lines))
+
+    patient_lines: list[str] = []
+    if metadata.patient_name:
+        patient_lines.append(f"Patient:        {metadata.patient_name}")
+    demog = []
+    if metadata.patient_sex:
+        demog.append(f"Sex: {metadata.patient_sex}")
+    if metadata.patient_age:
+        demog.append(f"Age: {metadata.patient_age}")
+    if demog:
+        patient_lines.append(f"Demographics:   {', '.join(demog)}")
+    if metadata.prescription_date:
+        patient_lines.append(f"Date:           {metadata.prescription_date}")
+    if metadata.opd_number:
+        patient_lines.append(f"OPD No.:        {metadata.opd_number}")
+    if metadata.diagnosis:
+        patient_lines.append(f"Diagnosis:      {metadata.diagnosis}")
+    if metadata.vitals:
+        patient_lines.append(f"Vitals:         {', '.join(metadata.vitals)}")
+    if patient_lines:
+        sections.append("2. PATIENT & CLINICAL SUMMARY\n" + "\n".join(patient_lines))
+
+    if structured_items:
+        med_lines: list[str] = []
+        for idx, item in enumerate(structured_items, start=1):
+            label = item.normalized_name or item.medicine_name
+            generic_note = f" ({item.generic_name})" if item.generic_name else ""
+            med_lines.append(f"{idx}. {label}{generic_note}  [{item.status}]")
+            med_lines.append(
+                f"   Form: {item.dosage_form} | Strength: {item.strength} | "
+                f"Frequency: {item.frequency} | Duration: {item.duration}"
+            )
+            if item.instructions != "Not specified" or item.route != "Not specified":
+                med_lines.append(f"   Route: {item.route} | Instructions: {item.instructions}")
+            if item.raw_text and item.raw_text.strip() != label:
+                med_lines.append(f"   OCR Source: {item.raw_text.strip()}")
+        sections.append("3. EXTRACTED MEDICATIONS (Rx)\n" + "\n".join(med_lines))
+
+    if metadata.advice or metadata.follow_up:
+        adv_lines = [f"- {adv}" for adv in metadata.advice]
+        if metadata.follow_up:
+            adv_lines.append(f"Follow-up: {metadata.follow_up}")
+        sections.append("4. ADVICE & FOLLOW-UP\n" + "\n".join(adv_lines))
+
+    transcript_lines = [ln.rstrip() for ln in raw.splitlines()]
+    while transcript_lines and not transcript_lines[-1].strip():
+        transcript_lines.pop()
+    if transcript_lines:
+        sec_num = len(sections) + 1
+        sections.append(f"{sec_num}. COMPLETE READING-ORDER TRANSCRIPTION\n" + "\n".join(transcript_lines))
+
+    return "\n\n".join(sections).strip()
+
+
+def _load_report_font(size: int = 14, bold: bool = False):
+    from PIL import ImageFont
+
+    candidates = (
+        [
+            "DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "arialbd.ttf",
+        ]
+        if bold
+        else [
+            "DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "arial.ttf",
+        ]
+    )
+    for path in candidates:
+        try:
+            return ImageFont.truetype(path, size=size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def _wrap_pdf_line(draw, text: str, font, max_width: int) -> list[str]:
+    if not text.strip():
+        return [""]
+    words = text.split(" ")
+    wrapped: list[str] = []
+    current = ""
+    for word in words:
+        trial = word if not current else f"{current} {word}"
+        bbox = draw.textbbox((0, 0), trial, font=font)
+        if (bbox[2] - bbox[0]) <= max_width:
+            current = trial
+        else:
+            if current:
+                wrapped.append(current)
+                current = word
+            else:
+                # Hard wrap single long token (e.g. long transaction ID)
+                chunk = ""
+                for ch in word:
+                    c_trial = chunk + ch
+                    c_bbox = draw.textbbox((0, 0), c_trial, font=font)
+                    if (c_bbox[2] - c_bbox[0]) <= max_width or not chunk:
+                        chunk = c_trial
+                    else:
+                        wrapped.append(chunk)
+                        chunk = ch
+                current = chunk
+    if current:
+        wrapped.append(current)
+    return wrapped or [""]
+
+
+def generate_organized_ocr_pdf(
+    ocr_text: str,
+    metadata: PrescriptionMetadata | None = None,
+    structured_items: list[ExtractedPrescriptionItem] | None = None,
+    source_filename: str = "prescription",
+) -> bytes:
+    """
+    Renders a nicely organised, multi-page PDF summary of the extracted OCR text
+    and structured clinical fields.
+    """
+    import io
+    from datetime import datetime
+    from PIL import Image, ImageDraw
+
+    organized_text = format_organized_ocr_text(
+        ocr_text=ocr_text,
+        metadata=metadata,
+        structured_items=structured_items,
+    )
+    if not organized_text:
+        organized_text = "No OCR text available."
+
+    width, height = 1190, 1684  # Crisp A4 @ ~150 DPI
+    margin_x = 76
+    top_y = 148
+    bottom_limit = height - 92
+    content_width = width - 2 * margin_x
+
+    f_title = _load_report_font(28, bold=True)
+    f_subtitle = _load_report_font(16, bold=False)
+    f_section = _load_report_font(20, bold=True)
+    f_body = _load_report_font(17, bold=False)
+    f_body_bold = _load_report_font(17, bold=True)
+    f_footer = _load_report_font(14, bold=False)
+
+    pages: list[Image.Image] = []
+
+    def new_page(page_num: int) -> tuple[Image.Image, ImageDraw.ImageDraw, int]:
+        page = Image.new("RGB", (width, height), (255, 255, 255))
+        d = ImageDraw.Draw(page)
+        # Header band
+        d.rectangle([(0, 0), (width, 114)], fill=(22, 125, 120))
+        d.text((margin_x, 26), "AI Prescription Analyzer - Organised OCR Report", fill=(255, 255, 255), font=f_title)
+        meta_line = f"Source: {source_filename}   |   Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')}   |   Page {page_num}"
+        d.text((margin_x, 70), meta_line, fill=(224, 245, 243), font=f_subtitle)
+        # Footer band
+        d.line([(margin_x, height - 66), (width - margin_x, height - 66)], fill=(215, 228, 227), width=2)
+        d.text(
+            (margin_x, height - 50),
+            "Transcription aid only — verify all text, dosages, and medicine names with a qualified clinician or pharmacist.",
+            fill=(110, 125, 130),
+            font=f_footer,
+        )
+        return page, d, top_y
+
+    page, draw, y = new_page(1)
+    pages.append(page)
+
+    blocks = [blk.strip() for blk in organized_text.split("\n\n") if blk.strip()]
+    for blk in blocks:
+        blk_lines = blk.splitlines()
+        heading = blk_lines[0]
+        body_lines = blk_lines[1:]
+
+        wrapped_rows: list[tuple[str, bool]] = []
+        for raw_ln in body_lines:
+            is_item_title = bool(re.match(r"^\d+\.\s", raw_ln))
+            for wln in _wrap_pdf_line(draw, raw_ln, f_body_bold if is_item_title else f_body, content_width - 36):
+                wrapped_rows.append((wln, is_item_title))
+
+        # Estimate section header + first lines height so headings aren't orphaned at page bottom
+        if y + 95 > bottom_limit:
+            page, draw, y = new_page(len(pages) + 1)
+            pages.append(page)
+
+        # Draw section heading pill bar
+        draw.rounded_rectangle([(margin_x, y), (width - margin_x, y + 40)], radius=8, fill=(235, 246, 245))
+        draw.text((margin_x + 16, y + 8), heading, fill=(16, 100, 95), font=f_section)
+        y += 52
+
+        for wln, is_bold in wrapped_rows:
+            if y + 28 > bottom_limit:
+                page, draw, y = new_page(len(pages) + 1)
+                pages.append(page)
+                draw.rounded_rectangle([(margin_x, y), (width - margin_x, y + 36)], radius=8, fill=(242, 248, 248))
+                draw.text((margin_x + 16, y + 7), f"{heading} (cont.)", fill=(16, 100, 95), font=f_subtitle)
+                y += 46
+            if not wln.strip():
+                y += 12
+                continue
+            font_to_use = f_body_bold if is_bold else f_body
+            color_to_use = (25, 56, 60) if is_bold else (48, 68, 72)
+            draw.text((margin_x + 18, y), wln, fill=color_to_use, font=font_to_use)
+            y += 27
+
+        y += 18
+
+    pdf_buf = io.BytesIO()
+    pages[0].save(
+        pdf_buf,
+        format="PDF",
+        save_all=True,
+        append_images=pages[1:],
+        resolution=150.0,
+    )
+    return pdf_buf.getvalue()
