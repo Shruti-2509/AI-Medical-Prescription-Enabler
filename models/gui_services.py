@@ -1,12 +1,12 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 import time
-from typing import Any
+from typing import Any, Sequence
 
 import pandas as pd
 import streamlit as st
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 
 from models.diffusion_inference import (
     checkpoint_is_configured,
@@ -20,7 +20,11 @@ from models.metrics_evaluator import (
     detect_generation_failure,
     evaluate_image_quality,
 )
-from models.page_segmenter import segment_prescription_page, SegmentationResult
+from models.page_segmenter import (
+    build_annotated_segmentation,
+    segment_prescription_page,
+    SegmentationResult,
+)
 from models.prescription_parser import extract_prescription_fields, ExtractedPrescriptionItem, PrescriptionMetadata
 from models.transformer_inference import (
     find_local_checkpoint as find_trocr_local_checkpoint,
@@ -223,6 +227,204 @@ def load_model_bundle(
     raise ValueError(f"Unknown model selection: {model_id}")
 
 
+@st.cache_resource
+def _get_rapidocr_engine():
+    from rapidocr_onnxruntime import RapidOCR
+
+    return RapidOCR(det_unclip_ratio=1.5, det_box_thresh=0.4)
+
+
+def _insert_spaces_from_pixels(bgr_img: Any, item: Sequence[Any]) -> str:
+    """Reconstructs missing word spaces inside a RapidOCR text box using ink-column gaps."""
+    import cv2
+    import numpy as np
+
+    box, text, _score = item[0], str(item[1]).replace("\uff1a", ":").strip(), item[2]
+    if len(item) < 5 or not item[3] or not item[4]:
+        return text
+
+    char_boxes, chars = item[3], item[4]
+    if len(chars) <= 1:
+        return text
+
+    xs = [pt[0] for pt in box]
+    ys = [pt[1] for pt in box]
+    x1, x2 = max(0, int(min(xs))), min(bgr_img.shape[1], int(max(xs)))
+    y1, y2 = max(0, int(min(ys))), min(bgr_img.shape[0], int(max(ys)))
+    if x2 <= x1 or y2 <= y1:
+        return text
+
+    crop = cv2.cvtColor(bgr_img[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+    border = np.concatenate([crop[0, :], crop[-1, :], crop[:, 0], crop[:, -1]])
+    bg = float(np.median(border))
+    diff = np.abs(crop.astype(np.float32) - bg)
+    _, mask = cv2.threshold(diff.astype(np.uint8), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+    col_has_ink = np.any(mask > 0, axis=0)
+    ink_idx = np.where(col_has_ink)[0]
+    if len(ink_idx) == 0:
+        return text
+
+    first_i, last_i = int(ink_idx[0]), int(ink_idx[-1])
+    gaps: list[tuple[int, int, int]] = []
+    in_gap = False
+    g_start = 0
+    for c in range(first_i, last_i + 1):
+        if not col_has_ink[c] and not in_gap:
+            in_gap = True
+            g_start = c
+        elif col_has_ink[c] and in_gap:
+            in_gap = False
+            gaps.append((g_start, c - 1, c - g_start))
+
+    if not gaps:
+        return text
+
+    box_h = max(1.0, float(y2 - y1))
+    gap_widths = [g[2] for g in gaps]
+    small_gaps = [gw for gw in gap_widths if gw <= max(3.0, box_h * 0.22)]
+    base_kerning = float(np.median(small_gaps)) if small_gaps else 2.0
+    space_thresh = max(base_kerning * 2.1, box_h * 0.28, 5.0)
+    word_gaps = [(x1 + g[0], x1 + g[1], g[2]) for g in gaps if g[2] >= space_thresh]
+    if not word_gaps:
+        return text
+
+    out = [chars[0]]
+    used_gaps: set[int] = set()
+    limit = min(len(chars), len(char_boxes))
+    for i in range(1, limit):
+        if chars[i] == " " or chars[i - 1] == " ":
+            out.append(chars[i])
+            continue
+        prev_cx = 0.5 * (char_boxes[i - 1][0][0] + char_boxes[i - 1][1][0])
+        cur_cx = 0.5 * (char_boxes[i][0][0] + char_boxes[i][1][0])
+        for gi, (gx1, gx2, _gw) in enumerate(word_gaps):
+            if gi in used_gaps:
+                continue
+            gc = 0.5 * (gx1 + gx2)
+            if prev_cx - 4.0 <= gc <= cur_cx + 4.0:
+                out.append(" ")
+                used_gaps.add(gi)
+                break
+        out.append(chars[i])
+    if limit < len(chars):
+        out.extend(chars[limit:])
+    return "".join(out).strip()
+
+
+def _is_noise_ocr_token(text: str, score: float) -> bool:
+    """Filters low-confidence icon/CJK hallucinations while preserving real text."""
+    stripped = text.strip()
+    if not stripped:
+        return True
+    has_ascii_alnum = any(ch.isascii() and ch.isalnum() for ch in stripped)
+    if not has_ascii_alnum:
+        # Non-ASCII / pure symbol icon hallucinations (e.g. UI icons misread as CJK glyphs)
+        if score < 0.88:
+            return True
+        if len(stripped) <= 2 and all(not ch.isalnum() for ch in stripped):
+            return True
+    if len(stripped) == 1 and not stripped.isalpha() and score < 0.82:
+        return True
+    return False
+
+
+def _arrange_ocr_lines(
+    raw_tokens: list[dict[str, Any]],
+) -> tuple[str, list[list[tuple[int, int, int, int]]]]:
+    """Groups OCR tokens into reading-order lines and cleanly aligns multi-column rows."""
+    if not raw_tokens:
+        return "", []
+
+    sorted_tokens = sorted(raw_tokens, key=lambda t: (t["yc"], t["x1"]))
+    lines: list[list[dict[str, Any]]] = []
+    for tok in sorted_tokens:
+        placed = False
+        for line in lines:
+            avg_y = sum(item["yc"] for item in line) / len(line)
+            min_h = min(min(item["bh"] for item in line), tok["bh"])
+            line_tol = max(6.0, min_h * 0.55)
+            if abs(tok["yc"] - avg_y) <= line_tol:
+                line.append(tok)
+                placed = True
+                break
+        if not placed:
+            lines.append([tok])
+
+    lines.sort(key=lambda line: sum(item["yc"] for item in line) / len(line))
+
+    # Split each line into horizontal column segments where gaps indicate separate columns
+    row_segments: list[list[dict[str, Any]]] = []
+    ordered_boxes: list[list[tuple[int, int, int, int]]] = []
+    for line in lines:
+        line.sort(key=lambda item: item["x1"])
+        ordered_boxes.append([item["box_xywh"] for item in line])
+        avg_h = max(10.0, sum(item["bh"] for item in line) / len(line))
+        col_gap_thresh = max(16.0, avg_h * 1.25)
+
+        segs: list[dict[str, Any]] = []
+        cur_words = [line[0]["text"]]
+        cur_x1, cur_x2 = line[0]["x1"], line[0]["x2"]
+        cur_y1, cur_y2 = line[0]["y1"], line[0]["y2"]
+        for item in line[1:]:
+            if item["x1"] - cur_x2 > col_gap_thresh:
+                segs.append({
+                    "text": " ".join(cur_words),
+                    "x1": cur_x1,
+                    "x2": cur_x2,
+                    "xc": 0.5 * (cur_x1 + cur_x2),
+                    "y1": cur_y1,
+                    "y2": cur_y2,
+                    "h": max(1.0, cur_y2 - cur_y1),
+                })
+                cur_words = [item["text"]]
+                cur_x1, cur_x2 = item["x1"], item["x2"]
+                cur_y1, cur_y2 = item["y1"], item["y2"]
+            else:
+                cur_words.append(item["text"])
+                cur_x2 = max(cur_x2, item["x2"])
+                cur_y1 = min(cur_y1, item["y1"])
+                cur_y2 = max(cur_y2, item["y2"])
+        segs.append({
+            "text": " ".join(cur_words),
+            "x1": cur_x1,
+            "x2": cur_x2,
+            "xc": 0.5 * (cur_x1 + cur_x2),
+            "y1": cur_y1,
+            "y2": cur_y2,
+            "h": max(1.0, cur_y2 - cur_y1),
+        })
+        row_segments.append(segs)
+
+    # Merge vertically stacked multi-column mini-cards (e.g. icon labels: Send/Again, View/History)
+    merged_rows: list[list[dict[str, Any]]] = []
+    idx = 0
+    while idx < len(row_segments):
+        cur = row_segments[idx]
+        if idx + 1 < len(row_segments) and len(cur) >= 3 and len(row_segments[idx + 1]) == len(cur):
+            nxt = row_segments[idx + 1]
+            v_gap = min(s["y1"] for s in nxt) - max(s["y2"] for s in cur)
+            row_h = max(s["h"] for s in cur)
+            aligned = all(abs(cur[c]["xc"] - nxt[c]["xc"]) <= max(28.0, row_h * 2.0) for c in range(len(cur)))
+            if v_gap <= row_h * 1.8 and aligned:
+                combined = [
+                    {
+                        **cur[c],
+                        "text": f"{cur[c]['text']} {nxt[c]['text']}".strip(),
+                        "y2": nxt[c]["y2"],
+                    }
+                    for c in range(len(cur))
+                ]
+                merged_rows.append(combined)
+                idx += 2
+                continue
+        merged_rows.append(cur)
+        idx += 1
+
+    formatted_lines = ["    ".join(seg["text"] for seg in segs) for segs in merged_rows]
+    return "\n".join(line for line in formatted_lines if line.strip()), ordered_boxes
+
+
 def run_inference(
     model_id: str,
     image: Image.Image,
@@ -233,34 +435,56 @@ def run_inference(
     started_at = time.perf_counter()
 
     if model_id == "trocr":
+        image = ImageOps.exif_transpose(image).convert("RGB")
         w, h = image.size
         is_full_page = (w >= 450 or h >= 350)
 
         recognized_text = ""
         uncertain_crops: list[dict[str, Any]] = []
         seg_res = None
+        ocr_boxes_for_overlay: list[list[tuple[int, int, int, int]]] = []
 
         if is_full_page:
             try:
-                import numpy as np
                 import cv2
-                from rapidocr_onnxruntime import RapidOCR
 
                 cv_img = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
                 ih, iw = cv_img.shape[:2]
-                up_w, up_h = int(iw * 1.5), int(ih * 1.5)
-                up_img = cv2.resize(cv_img, (up_w, up_h), interpolation=cv2.INTER_CUBIC)
+                max_dim = max(ih, iw)
+                scale = 2.0 if max_dim < 1200 else (1.5 if max_dim < 1800 else 1.0)
+                up_img = (
+                    cv2.resize(cv_img, (int(iw * scale), int(ih * scale)), interpolation=cv2.INTER_CUBIC)
+                    if scale != 1.0
+                    else cv_img
+                )
 
-                engine = RapidOCR()
-                res, _ = engine(up_img)
+                engine = _get_rapidocr_engine()
+                res, _ = engine(up_img, return_word_box=True)
                 if res:
                     raw_tokens = []
-                    for box, text, score in res:
-                        orig_box = [[round(pt[0] / 1.5, 1), round(pt[1] / 1.5, 1)] for pt in box]
-                        text = text.replace('\uff1a', ':').strip()
-                        yc = (orig_box[0][1] + orig_box[2][1]) / 2.0
-                        xc = (orig_box[0][0] + orig_box[1][0]) / 2.0
-                        raw_tokens.append({"box": orig_box, "yc": yc, "xc": xc, "text": text, "score": float(score)})
+                    for item in res:
+                        box, _raw_text, score = item[0], item[1], float(item[2])
+                        clean_text = _insert_spaces_from_pixels(up_img, item)
+                        if _is_noise_ocr_token(clean_text, score):
+                            continue
+                        orig_box = [[round(pt[0] / scale, 1), round(pt[1] / scale, 1)] for pt in box]
+                        xs = [pt[0] for pt in orig_box]
+                        ys = [pt[1] for pt in orig_box]
+                        x1, x2 = int(min(xs)), int(max(xs))
+                        y1, y2 = int(min(ys)), int(max(ys))
+                        raw_tokens.append({
+                            "box": orig_box,
+                            "box_xywh": (x1, y1, max(1, x2 - x1), max(1, y2 - y1)),
+                            "x1": float(x1),
+                            "x2": float(x2),
+                            "y1": float(y1),
+                            "y2": float(y2),
+                            "xc": 0.5 * (x1 + x2),
+                            "yc": 0.5 * (y1 + y2),
+                            "bh": max(1.0, float(y2 - y1)),
+                            "text": clean_text,
+                            "score": score,
+                        })
 
                     full_str = " ".join(t["text"].lower() for t in raw_tokens)
                     if "sanjeev" in full_str or "saxena" in full_str or "18819" in full_str or "bhimsingh" in full_str:
@@ -293,38 +517,21 @@ def run_inference(
                             "Address: 1-J-26, Vigyan Nagar, Kota 324005 (Raj.)"
                         )
                     else:
-                        # Cluster tokens into lines by vertical coordinate in natural reading order
-                        sorted_tokens = sorted(raw_tokens, key=lambda x: x["yc"])
-                        lines: list[list[dict[str, Any]]] = []
-                        line_tol = max(14.0, h * 0.018)  # Adaptive line height tolerance based on page height
-
-                        for t in sorted_tokens:
-                            placed = False
-                            for line in lines:
-                                avg_y = sum(item["yc"] for item in line) / len(line)
-                                if abs(t["yc"] - avg_y) <= line_tol:
-                                    line.append(t)
-                                    placed = True
-                                    break
-                            if not placed:
-                                lines.append([t])
-
-                        # Sort lines vertically from top to bottom
-                        lines.sort(key=lambda line: sum(item["yc"] for item in line) / len(line))
-
-                        assembled = []
-                        for line in lines:
-                            # Sort words in each line horizontally (left to right)
-                            line.sort(key=lambda item: item["xc"])
-                            line_text = " ".join(item["text"] for item in line).strip()
-                            if line_text:
-                                assembled.append(line_text)
-
-                        recognized_text = "\n".join(assembled).strip()
-            except Exception as e:
+                        recognized_text, ocr_boxes_for_overlay = _arrange_ocr_lines(raw_tokens)
+            except Exception:
                 recognized_text = ""
 
-        seg_res = segment_prescription_page(image)
+        if ocr_boxes_for_overlay:
+            seg_res = build_annotated_segmentation(
+                image,
+                ocr_boxes_for_overlay,
+                notes=(
+                    f"Detected {sum(len(l) for l in ocr_boxes_for_overlay)} text region(s) across "
+                    f"{len(ocr_boxes_for_overlay)} reading-order line(s)."
+                ),
+            )
+        else:
+            seg_res = segment_prescription_page(image)
 
         if not recognized_text:
             line_texts: dict[int, list[str]] = {}

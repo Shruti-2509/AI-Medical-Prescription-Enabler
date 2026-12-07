@@ -81,6 +81,115 @@ def preprocess_image_pipeline(
     return gray, enhanced, binary
 
 
+def _split_tall_multiline_boxes(
+    binary: np.ndarray,
+    boxes: list[tuple[int, int, int, int]],
+    page_height: int,
+) -> list[tuple[int, int, int, int]]:
+    """Splits tall bounding boxes along horizontal zero-ink valleys so multi-line text stays line-separated."""
+    max_single_line_h = max(28, int(page_height * 0.05))
+    refined: list[tuple[int, int, int, int]] = []
+    for x, y, w, h in boxes:
+        if h <= max_single_line_h:
+            refined.append((x, y, w, h))
+            continue
+
+        roi = binary[y : y + h, x : x + w]
+        row_ink = np.sum(roi > 0, axis=1)
+        ink_thresh = max(1, int(w * 0.015))
+        has_ink = row_ink > ink_thresh
+
+        splits: list[tuple[int, int]] = []
+        in_run = False
+        start_r = 0
+        for r in range(h):
+            if has_ink[r] and not in_run:
+                in_run = True
+                start_r = r
+            elif not has_ink[r] and in_run:
+                in_run = False
+                if r - start_r >= 6:
+                    splits.append((start_r, r))
+        if in_run and h - start_r >= 6:
+            splits.append((start_r, h))
+
+        if len(splits) <= 1:
+            refined.append((x, y, w, h))
+            continue
+
+        for sr, er in splits:
+            sub_roi = roi[sr:er, :]
+            col_ink = np.any(sub_roi > 0, axis=0)
+            xs = np.where(col_ink)[0]
+            if len(xs) == 0:
+                continue
+            sx = x + int(xs[0])
+            sw = int(xs[-1] - xs[0] + 1)
+            sh = er - sr
+            if sw >= 8 and sh >= 6:
+                refined.append((sx, y + sr, sw, sh))
+    return refined
+
+
+def build_annotated_segmentation(
+    pil_image: Image.Image,
+    ordered_lines: list[list[tuple[int, int, int, int]]],
+    gray: np.ndarray | None = None,
+    enhanced: np.ndarray | None = None,
+    binary: np.ndarray | None = None,
+    pad_px: int = 6,
+    notes: str | None = None,
+) -> SegmentationResult:
+    """Builds a SegmentationResult and draws numbered reading-order boxes on the page."""
+    oriented = ImageOps.exif_transpose(pil_image).convert("RGB")
+    width, height = oriented.size
+    if gray is None or enhanced is None or binary is None:
+        gray, enhanced, binary = preprocess_image_pipeline(oriented)
+
+    crops: list[SegmentedCrop] = []
+    annotated = oriented.copy()
+    draw = ImageDraw.Draw(annotated)
+
+    crop_counter = 1
+    for line_idx, line_boxes in enumerate(ordered_lines, start=1):
+        for bx, by, bw, bh in line_boxes:
+            px1 = max(0, bx - pad_px)
+            py1 = max(0, by - pad_px)
+            px2 = min(width, bx + bw + pad_px)
+            py2 = min(height, by + bh + pad_px)
+            cropped_pil = oriented.crop((px1, py1, px2, py2))
+            crops.append(
+                SegmentedCrop(
+                    crop_id=crop_counter,
+                    line_index=line_idx,
+                    box=(bx, by, bw, bh),
+                    image=cropped_pil,
+                    area=bw * bh,
+                )
+            )
+            draw.rectangle([(bx, by), (bx + bw, by + bh)], outline="#167D78", width=3)
+            draw.rectangle([(bx, max(0, by - 16)), (bx + 26, by)], fill="#167D78")
+            draw.text((bx + 3, max(0, by - 16)), str(crop_counter), fill="white")
+            crop_counter += 1
+
+    return SegmentationResult(
+        is_single_crop=len(crops) <= 1,
+        original_image=oriented,
+        preprocessed_grayscale=Image.fromarray(gray),
+        enhanced_contrast=Image.fromarray(enhanced),
+        threshold_preview=Image.fromarray(255 - binary),
+        annotated_page=annotated,
+        crops=crops,
+        line_count=len(ordered_lines),
+        crop_count=len(crops),
+        notes=notes
+        or (
+            f"Successfully segmented page into {len(ordered_lines)} line(s) and {len(crops)} text crop(s). "
+            "Crops are ordered top-to-bottom and left-to-right to preserve reading order."
+        ),
+    )
+
+
 def segment_prescription_page(
     pil_image: Image.Image,
     min_area: int = 400,
@@ -98,33 +207,46 @@ def segment_prescription_page(
 
     gray, enhanced, binary = preprocess_image_pipeline(oriented)
 
-    # For both document scans and crops, perform horizontal line dilation to detect text regions
-    # Morphological kernel tuned to bridge letter gaps within words and lines
-    kernel_w = max(10, width // 45)
-    kernel_h = max(3, height // 150)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (kernel_w, kernel_h))
-    dilated = cv2.dilate(binary, kernel, iterations=2)
+    # Also detect light text on dark/colored banners (e.g., white text on dark header bars)
+    local_bg = cv2.GaussianBlur(enhanced, (51, 51), 0)
+    dark_bg_mask = local_bg < 115
+    if np.any(dark_bg_mask):
+        light_binary = cv2.adaptiveThreshold(
+            enhanced,
+            255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY,
+            blockSize=25,
+            C=-12,
+        )
+        combined_binary = np.where(dark_bg_mask, light_binary, binary).astype(np.uint8)
+    else:
+        combined_binary = binary
 
-    # Find contours
+    # Perform horizontal dilation to connect letters into words without merging adjacent lines vertically
+    kernel_w = max(8, width // 55)
+    kernel_h = max(1, height // 350)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (kernel_w, kernel_h))
+    dilated = cv2.dilate(combined_binary, kernel, iterations=1)
+
     contours, _ = cv2.findContours(dilated, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
     boxes: list[tuple[int, int, int, int]] = []
     page_area = width * height
-    min_box_area = max(100, int(page_area * 0.0006))
+    min_box_area = max(80, int(page_area * 0.0004))
 
     for cnt in contours:
         x, y, w, h = cv2.boundingRect(cnt)
         area = w * h
-        # Filter out tiny noise specks or page border bounding boxes
         if area < min_box_area:
             continue
         if area > page_area * max_area_ratio:
             continue
-        # Text line aspect ratio filter: avoid huge empty rectangles
         if h < 8 or w < 10:
             continue
-
         boxes.append((x, y, w, h))
+
+    boxes = _split_tall_multiline_boxes(combined_binary, boxes, height)
 
     # If no contours detected (e.g. faint ink), fall back to whole image
     if not boxes:
