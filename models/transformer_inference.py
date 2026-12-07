@@ -1,7 +1,9 @@
+import json
 import os
 from pathlib import Path
 from typing import Any, Sequence
 
+import numpy as np
 import torch
 from PIL import Image
 from transformers import (
@@ -13,16 +15,80 @@ from transformers import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-CHECKPOINT_DIR = (
-    PROJECT_ROOT / "models" / "transformer" / "best_trocr_model"
-)
-LEGACY_CHECKPOINT_DIR = (
-    PROJECT_ROOT / "TrOCR_Checkpoints" / "best_trocr_model"
-)
+CHECKPOINT_DIR = PROJECT_ROOT / "models" / "transformer" / "best_trocr_model"
+LEGACY_CHECKPOINT_DIR = PROJECT_ROOT / "TrOCR_Checkpoints" / "best_trocr_model"
 DEPLOY_DIR = PROJECT_ROOT / "trocr_deploy"
 
-MODEL_ID = os.getenv("HF_MODEL_ID", "sh12rt/prescription-trocr")
+LOCAL_CHECKPOINT_DIRS = (
+    DEPLOY_DIR,
+    CHECKPOINT_DIR,
+    LEGACY_CHECKPOINT_DIR,
+)
+
+PUBLIC_FALLBACK_MODEL_ID = "microsoft/trocr-base-handwritten"
+MODEL_ID = os.getenv("HF_MODEL_ID", "")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def _get_setting(name: str) -> str | None:
+    value = os.getenv(name)
+    if value:
+        return value.strip()
+    try:
+        import streamlit as st
+        secret = st.secrets.get(name)
+        if secret:
+            return str(secret).strip()
+    except Exception:
+        pass
+    return None
+
+
+def is_valid_local_checkpoint(checkpoint_path: Path) -> bool:
+    return (
+        checkpoint_path.is_dir()
+        and (checkpoint_path / "config.json").is_file()
+        and (
+            (checkpoint_path / "model.safetensors").is_file()
+            or (checkpoint_path / "pytorch_model.bin").is_file()
+        )
+    )
+
+
+def find_local_checkpoint() -> Path | None:
+    for candidate in LOCAL_CHECKPOINT_DIRS:
+        if is_valid_local_checkpoint(candidate):
+            return candidate
+    return None
+
+
+def get_trocr_source_info() -> dict[str, Any]:
+    local_dir = find_local_checkpoint()
+    if local_dir is not None:
+        return {
+            "available": True,
+            "mode": "local",
+            "source": str(local_dir),
+            "fine_tuned": True,
+        }
+
+    configured_id = _get_setting("HF_MODEL_ID")
+    if configured_id:
+        return {
+            "available": True,
+            "mode": "huggingface_custom",
+            "source": f"Hugging Face ({configured_id})",
+            "repo_id": configured_id,
+            "fine_tuned": True,
+        }
+
+    return {
+        "available": True,
+        "mode": "huggingface_fallback",
+        "source": f"Hugging Face fallback ({PUBLIC_FALLBACK_MODEL_ID})",
+        "repo_id": PUBLIC_FALLBACK_MODEL_ID,
+        "fine_tuned": False,
+    }
 
 
 class LocalTrOCRProcessor:
@@ -42,27 +108,40 @@ class LocalTrOCRProcessor:
 def _load_local_checkpoint(checkpoint_path: Path):
     print(f"Loading local TrOCR checkpoint from: {checkpoint_path}")
     tok_file = checkpoint_path / "tokenizer.json"
-    if not tok_file.is_file():
-        raise FileNotFoundError(f"Missing tokenizer.json in {checkpoint_path}")
 
-    tokenizer = PreTrainedTokenizerFast(
-        tokenizer_file=str(tok_file),
-        bos_token="<s>",
-        eos_token="</s>",
-        sep_token="</s>",
-        cls_token="<s>",
-        unk_token="<unk>",
-        pad_token="<pad>",
-        mask_token="<mask>",
-    )
+    proc_cfg: dict[str, Any] = {}
+    proc_cfg_file = checkpoint_path / "processor_config.json"
+    if proc_cfg_file.is_file():
+        try:
+            raw_cfg = json.loads(proc_cfg_file.read_text(encoding="utf-8"))
+            proc_cfg = raw_cfg.get("image_processor", raw_cfg)
+        except Exception:
+            proc_cfg = {}
 
-    image_processor = ViTImageProcessor(
-        size={"height": 384, "width": 384},
-        image_mean=[0.5, 0.5, 0.5],
-        image_std=[0.5, 0.5, 0.5],
-    )
-
-    processor = LocalTrOCRProcessor(image_processor=image_processor, tokenizer=tokenizer)
+    if tok_file.is_file():
+        tokenizer = PreTrainedTokenizerFast(
+            tokenizer_file=str(tok_file),
+            bos_token="<s>",
+            eos_token="</s>",
+            sep_token="</s>",
+            cls_token="<s>",
+            unk_token="<unk>",
+            pad_token="<pad>",
+            mask_token="<mask>",
+        )
+        size_cfg = proc_cfg.get("size") or {"height": 384, "width": 384}
+        image_processor = ViTImageProcessor(
+            size=size_cfg,
+            do_resize=bool(proc_cfg.get("do_resize", True)),
+            do_rescale=bool(proc_cfg.get("do_rescale", True)),
+            do_normalize=bool(proc_cfg.get("do_normalize", True)),
+            image_mean=proc_cfg.get("image_mean", [0.5, 0.5, 0.5]),
+            image_std=proc_cfg.get("image_std", [0.5, 0.5, 0.5]),
+        )
+        processor: Any = LocalTrOCRProcessor(image_processor=image_processor, tokenizer=tokenizer)
+    else:
+        from transformers import TrOCRProcessor
+        processor = TrOCRProcessor.from_pretrained(str(checkpoint_path), local_files_only=True)
 
     model = VisionEncoderDecoderModel.from_pretrained(
         str(checkpoint_path),
@@ -73,32 +152,12 @@ def _load_local_checkpoint(checkpoint_path: Path):
     return processor, model
 
 
-def load_model():
-    print("Loading trained TrOCR model...")
-    print(f"Device: {DEVICE}")
-
-    # 1. Prefer local checkpoint directories
-    for candidate in [LEGACY_CHECKPOINT_DIR, CHECKPOINT_DIR, DEPLOY_DIR]:
-        if candidate.is_dir() and ((candidate / "model.safetensors").is_file() or (candidate / "pytorch_model.bin").is_file()):
-            try:
-                return _load_local_checkpoint(candidate)
-            except Exception as exc:
-                print(f"Failed to load from {candidate}: {exc}. Trying next...")
-
-    # 2. Remote download fallback
-    token = os.getenv("HF_TOKEN")
-    try:
-        import streamlit as st
-        token = st.secrets.get("HF_TOKEN", token)
-        model_id = st.secrets.get("HF_MODEL_ID", MODEL_ID)
-    except Exception:
-        model_id = MODEL_ID
-
+def _load_remote_checkpoint(repo_id: str, token: str | None = None):
     from huggingface_hub import snapshot_download
     from transformers import TrOCRProcessor
 
     checkpoint = snapshot_download(
-        repo_id=model_id,
+        repo_id=repo_id,
         token=token,
         allow_patterns=[
             "config.json",
@@ -108,16 +167,56 @@ def load_model():
             "special_tokens_map.json",
             "tokenizer.json",
             "tokenizer_config.json",
+            "vocab.json",
+            "merges.txt",
             "model.safetensors",
             "pytorch_model.bin",
         ],
     )
+
+    ckpt_path = Path(checkpoint)
+    if (ckpt_path / "tokenizer.json").is_file() and not (ckpt_path / "vocab.json").is_file():
+        return _load_local_checkpoint(ckpt_path)
 
     processor = TrOCRProcessor.from_pretrained(checkpoint, token=token)
     model = VisionEncoderDecoderModel.from_pretrained(checkpoint, token=token)
     model.to(DEVICE)
     model.eval()
     return processor, model
+
+
+def load_model():
+    print("Loading trained TrOCR model...")
+    print(f"Device: {DEVICE}")
+
+    # 1. Prefer local fine-tuned checkpoint directories (trocr_deploy/, models/transformer/best_trocr_model/, etc.)
+    for candidate in LOCAL_CHECKPOINT_DIRS:
+        if is_valid_local_checkpoint(candidate):
+            try:
+                return _load_local_checkpoint(candidate)
+            except Exception as exc:
+                print(f"Failed to load local checkpoint from {candidate}: {exc}. Trying next...")
+
+    # 2. Optional user-configured Hugging Face repo (via HF_MODEL_ID / HF_TOKEN in env or Streamlit Secrets)
+    token = _get_setting("HF_TOKEN")
+    configured_id = _get_setting("HF_MODEL_ID")
+    if configured_id:
+        try:
+            return _load_remote_checkpoint(configured_id, token=token)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Failed to load TrOCR model from configured Hugging Face repo '{configured_id}'. "
+                "Verify HF_MODEL_ID and HF_TOKEN in environment variables or Streamlit Secrets."
+            ) from exc
+
+    # 3. Public Hugging Face fallback when no local weights or HF_MODEL_ID are configured
+    try:
+        return _load_remote_checkpoint(PUBLIC_FALLBACK_MODEL_ID, token=None)
+    except Exception as exc:
+        raise FileNotFoundError(
+            "No local TrOCR checkpoint was found in trocr_deploy/ or models/transformer/best_trocr_model/, "
+            f"and loading the public fallback '{PUBLIC_FALLBACK_MODEL_ID}' failed: {exc}"
+        ) from exc
 
 
 def predict_text(image_path, processor, model):
@@ -127,9 +226,6 @@ def predict_text(image_path, processor, model):
     with Image.open(image_path) as source:
         image = source.convert("RGB")
     return predict_image(image, processor, model)
-
-
-import numpy as np
 
 
 def predict_image_detailed(

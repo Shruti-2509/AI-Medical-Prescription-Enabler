@@ -175,26 +175,30 @@ run_clicked = st.button("Run Full Clinical Extraction Pipeline", type="primary",
 
 if run_clicked or ("latest_analysis" in st.session_state and st.session_state["latest_analysis"].get("upload_id") == upload_id):
     if run_clicked:
-        with st.spinner("Executing computer vision segmentation, TrOCR inference, and clinical parsing..."):
-            model_bundle = load_model_bundle(selected_model)
-            inf_result = run_inference(selected_model, active_page.image, model_bundle)
-            run_id = str(uuid4())
-            st.session_state["latest_analysis"] = {
-                "run_id": run_id,
-                "upload_id": upload_id,
-                "model_id": selected_model,
-                "result": inf_result,
-                "pages": [
-                    {
-                        "page_number": p.page_number,
-                        "original": p.image,
-                        "recognized_text": inf_result.recognized_text if p.page_number == active_page.page_number else None,
-                        "error": p.error,
-                    }
-                    for p in pages
-                ],
-            }
-            record_processing_run(1, 1, 0, inf_result.inference_seconds)
+        try:
+            with st.spinner("Executing computer vision segmentation, TrOCR inference, and clinical parsing..."):
+                model_bundle = load_model_bundle(selected_model)
+                inf_result = run_inference(selected_model, active_page.image, model_bundle)
+        except Exception as exc:
+            st.error(f"Model loading or inference failed for '{selected_model}': {exc}")
+            st.stop()
+        run_id = str(uuid4())
+        st.session_state["latest_analysis"] = {
+            "run_id": run_id,
+            "upload_id": upload_id,
+            "model_id": selected_model,
+            "result": inf_result,
+            "pages": [
+                {
+                    "page_number": p.page_number,
+                    "original": p.image,
+                    "recognized_text": inf_result.recognized_text if p.page_number == active_page.page_number else None,
+                    "error": p.error,
+                }
+                for p in pages
+            ],
+        }
+        record_processing_run(1, 1, 0, inf_result.inference_seconds)
 
     analysis_data = st.session_state.get("latest_analysis", {})
     inf_result = analysis_data.get("result")

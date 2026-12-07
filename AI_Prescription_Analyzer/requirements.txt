@@ -1,10 +1,16 @@
-torch
-torchvision
-transformers
-Pillow
-pandas
-jiwer
-matplotlib
-streamlit
-pypdfium2
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1+cpu
+torchvision==0.29.1+cpu
+transformers>=5.18,<6
+huggingface-hub>=2.0,<3
+safetensors>=0.7,<1
+Pillow>=12.0,<14
+numpy>=2.0,<3
+pandas>=2.2,<4
+pyarrow<25
+jiwer>=4.0,<5
+matplotlib>=3.10,<4
+streamlit>=1.65,<2
+pypdfium2>=5.0,<6
 opencv-python-headless>=4.10,<5
+rapidocr-onnxruntime>=1.4,<2; python_version < "3.13"

@@ -36,3 +36,4 @@ TrOCR_Checkpoints/
 # Local Python environments
 .venv*/
 venv*/
+trocr_deploy/

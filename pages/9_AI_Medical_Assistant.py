@@ -329,9 +329,14 @@ with studio_col:
                     st.image(pages[0].image, caption=f"Uploaded Scan: {uploaded_doc.name}", use_container_width=True)
 
                     if st.button("⚡ Run TrOCR Extraction Pipeline", type="primary", use_container_width=True):
-                        with st.spinner("Executing TrOCR handwriting recognition and clinical parsing..."):
-                            bundle = load_model_bundle("trocr")
-                            ocr_res = run_inference("trocr", pages[0].image, bundle)
+                        try:
+                            with st.spinner("Executing TrOCR handwriting recognition and clinical parsing..."):
+                                bundle = load_model_bundle("trocr")
+                                ocr_res = run_inference("trocr", pages[0].image, bundle)
+                        except Exception as exc:
+                            st.error(f"TrOCR extraction failed: {exc}")
+                            ocr_res = None
+                        if ocr_res is not None:
                             raw_ocr = ocr_res.recognized_text or ""
                             st.session_state["assistant_uploaded_ocr_text"] = raw_ocr
 

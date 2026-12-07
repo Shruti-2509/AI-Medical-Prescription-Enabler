@@ -22,7 +22,11 @@ from models.metrics_evaluator import (
 )
 from models.page_segmenter import segment_prescription_page, SegmentationResult
 from models.prescription_parser import extract_prescription_fields, ExtractedPrescriptionItem, PrescriptionMetadata
-from models.transformer_inference import predict_image_detailed
+from models.transformer_inference import (
+    find_local_checkpoint as find_trocr_local_checkpoint,
+    get_trocr_source_info,
+    predict_image_detailed,
+)
 from models.ae_inference import (
     adaptive_threshold_preview,
     enhance_reconstruction as enhance_ae_reconstruction,
@@ -79,14 +83,9 @@ def model_statuses() -> list[dict[str, Any]]:
     handwriting_gan_path = MODELS_DIR / "handwriting_gan.pth"
     handwriting_diff_path = MODELS_DIR / "handwriting_diffusion.pth"
 
-    trocr_candidate = MODELS_DIR / "transformer" / "best_trocr_model"
-    if not (trocr_candidate.is_dir() and ((trocr_candidate / "model.safetensors").is_file() or (trocr_candidate / "pytorch_model.bin").is_file())):
-        legacy_trocr = PROJECT_ROOT / "TrOCR_Checkpoints" / "best_trocr_model"
-        deploy_trocr = PROJECT_ROOT / "trocr_deploy"
-        if legacy_trocr.is_dir() and ((legacy_trocr / "model.safetensors").is_file() or (legacy_trocr / "pytorch_model.bin").is_file()):
-            trocr_candidate = legacy_trocr
-        elif deploy_trocr.is_dir() and ((deploy_trocr / "model.safetensors").is_file() or (deploy_trocr / "pytorch_model.bin").is_file()):
-            trocr_candidate = deploy_trocr
+    trocr_local = find_trocr_local_checkpoint()
+    trocr_info = get_trocr_source_info()
+    trocr_candidate = trocr_local if trocr_local is not None else (MODELS_DIR / "transformer" / "best_trocr_model")
 
     wgan_gp_path = MODELS_DIR / "handwriting_wgan_gp.pth"
 
@@ -116,14 +115,8 @@ def model_statuses() -> list[dict[str, Any]]:
         elif model_id in {"ae", "vae", "wgan_gp", "gan"}:
             available = checkpoint.is_file()
         else:
-            available = (
-                checkpoint.is_dir()
-                and (checkpoint / "config.json").is_file()
-                and (
-                    (checkpoint / "model.safetensors").is_file()
-                    or (checkpoint / "pytorch_model.bin").is_file()
-                )
-            )
+            available = bool(trocr_info.get("available", False))
+            checkpoint_display = str(trocr_info.get("source", checkpoint))
         statuses.append({
             "id": model_id,
             "name": MODEL_NAMES[model_id],
