@@ -43,6 +43,7 @@ st.markdown(
 
 # Section 1: Overview Matrix
 st.subheader("1 · Comprehensive Model Benchmark Matrix")
+data = None
 try:
     data = evaluation_data()
     metrics = evaluation_metrics(data)
@@ -69,11 +70,14 @@ st.caption(
 )
 
 with st.expander("Explore Test-Set Prediction Rows (1,115 Evaluated Samples)", expanded=False):
-    st.dataframe(
-        data[["image", "reference", "prediction", "exact_match", "cer", "wer", "inference_seconds"]],
-        use_container_width=True,
-        hide_index=True,
-    )
+    if data is not None:
+        st.dataframe(
+            data[["image", "reference", "prediction", "exact_match", "cer", "wer", "inference_seconds"]],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("Saved test-set prediction rows are unavailable because models/transformer_evaluation.csv was not found.")
 
 # Section 3: Reconstruction Benchmarks (AE vs VAE)
 st.markdown("---")

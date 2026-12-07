@@ -222,16 +222,13 @@ if generate_docs_clicked or not st.session_state.get("generated_doc_batch"):
             has_ruled_lines=False,
             ruled_line_spacing=0,
             aspect_ratio=1.33,
-            margin_left=40.0,
-            paper_brightness=254.0,
+            brightness=254.0,
             layout_style="Bilingual OPD Clinical Slip",
-            handwriting_font="default",
-            line_jitter=0.015,
             has_dual_header=True,
             has_split_columns=True,
             has_bottom_footer=True,
-            header_height=155,
-            footer_top=975,
+            header_separator_y=155,
+            footer_separator_y=975,
         )
 
         if "Dual-Column" in sheet_layout:
