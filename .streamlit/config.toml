@@ -6,7 +6,6 @@ textColor = "#19383C"
 font = "sans serif"
 
 [server]
-port = 8503
 headless = true
 enableCORS = true
 enableXsrfProtection = true
